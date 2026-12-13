@@ -42,28 +42,74 @@
   }
   header h1 .gold { color: #d9b45c; }
   header p { margin: 3px 0 0; font-size: clamp(12px, 2vw, 14px); color: #bcd3cc; font-weight: 500; }
-  body.fs header { display: none; }
-  /* In-page expanded ("fullscreen") mode: the book fills the space the app
-     gives the page, without relying on the native Fullscreen API, which is
-     blocked / can hang inside the app's embedded frame on Android. */
-  body.fs #hint, body.fs #jumpWrap { display: none; }
-  body.fs footer { padding: 4px 10px 8px; gap: 6px; }
-  body.fs #audioBar { padding: 6px 8px; border-radius: 18px; }
+  /* In-page expanded ("fullscreen") mode: the book alone fills the space
+     the app gives the page, without relying on the native Fullscreen API,
+     which is blocked / can hang inside the app's embedded frame on
+     Android. Every control moves into one overlay bar at the bottom that
+     starts hidden and is toggled by a short tap on the page (and hides
+     itself again after a few idle seconds). */
+  body.fs { padding-bottom: 0; }
+  body.fs header, body.fs #hint, body.fs #rotateHint { display: none; }
+  body.fs footer {
+    position: fixed; left: 50%; z-index: 50;
+    bottom: calc(8px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    width: min(980px, calc(100vw - 16px));
+    max-height: min(52dvh, 360px);
+    overflow-y: auto; overscroll-behavior: contain;
+    padding: 10px 12px; gap: 7px;
+    background: rgba(4, 29, 26, .90);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    border: 1px solid rgba(217, 180, 92, .45);
+    border-radius: 22px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .55);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transform: translate(-50%, calc(100% + 28px));
+    transition: transform .38s cubic-bezier(.22,.9,.3,1), opacity .3s ease,
+                visibility 0s linear .38s;
+  }
+  body.fs.showBar footer {
+    opacity: 1; visibility: visible; pointer-events: auto;
+    transform: translate(-50%, 0);
+    transition: transform .38s cubic-bezier(.22,.9,.3,1), opacity .3s ease,
+                visibility 0s;
+  }
+  body.fs #progressWrap, body.fs #jumpWrap { width: 100%; }
+  body.fs #audioBar { width: 100%; padding: 6px 8px; border-radius: 18px; }
   body.fs button { min-height: 38px; padding: 7px 14px; }
   body.fs #btnFs {
     background: linear-gradient(180deg, #dcb964, #b98a2e);
     color: #2c1f05; border-color: #dcb964; font-weight: 800;
   }
   body.fs #book, body.fs #bookShadow {
-    width: min(1600px, 99vw, calc((100dvh - var(--chrome)) * 1.3648));
+    width: min(1800px, 99vw, calc((100dvh - var(--chrome)) * 1.3648));
   }
   body.fs #bookShadow { filter: blur(16px); }
   button { touch-action: manipulation; }
   @media (max-width: 640px) {
-    body.fs .audioField { display: none; }
-    body.fs #pageInfo { order: 0; width: auto; }
+    /* compact two-strip bar on phones: each control row scrolls sideways
+       instead of wrapping tall over the book */
+    body.fs footer {
+      width: calc(100vw - 12px); padding: 8px; gap: 6px; border-radius: 18px;
+      bottom: calc(6px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    }
+    body.fs #controls, body.fs #audioBar {
+      flex-wrap: nowrap; justify-content: flex-start;
+      overflow-x: auto; overflow-y: hidden;
+      -webkit-overflow-scrolling: touch; scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    body.fs #controls::-webkit-scrollbar, body.fs #audioBar::-webkit-scrollbar { display: none; }
+    body.fs #controls > *, body.fs #audioBar > * { flex: none; }
+    body.fs button { min-height: 36px; padding: 6px 11px; font-size: 13.5px; }
+    body.fs #pageInfo { order: 0; width: auto; min-width: 0; font-size: 13.5px; padding: 7px 11px; }
     body.fs #pageInfo small { display: none; }
-    body.fs #audioStatus { font-size: 12px; min-height: 15px; }
+    body.fs .audioField { font-size: 12px; }
+    body.fs .audioField select { max-width: 108px; min-height: 34px; padding: 5px 8px; font-size: 12.5px; }
+    body.fs #audioStatus {
+      flex: none; white-space: nowrap; text-align: start;
+      font-size: 12px; min-height: 0;
+    }
+    body.fs #jumpWrap label { font-size: 11.5px; }
   }
 
   /* ---------- stage & book ---------- */
@@ -73,7 +119,7 @@
     overflow: hidden;
     --chrome: 196px;
   }
-  body.fs #stage { --chrome: 118px; }
+  body.fs #stage { --chrome: 10px; }
   #zoomWrap { transition: transform .45s cubic-bezier(.22,.9,.3,1); will-change: transform; }
   #zoomWrap.noTrans { transition: none; }
 
@@ -293,7 +339,7 @@
   @media (max-width: 640px) {
     header { padding-top: 10px; }
     #stage { --chrome: 232px; }
-    body.fs #stage { --chrome: 150px; }
+    body.fs #stage { --chrome: 10px; }
     #pageInfo { min-width: 0; font-size: 14px; padding: 7px 12px; order: -1; width: 100%; }
     #pageInfo small { display: inline; margin-inline-start: 6px; }
     button { font-size: 14px; padding: 8px 14px; }
@@ -301,7 +347,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .dogear { animation: none; }
-    #zoomWrap, #progressBar { transition: none; }
+    #zoomWrap, #progressBar, body.fs footer { transition: none; }
   }
 </style>
 </head>
@@ -388,7 +434,7 @@
     <input type="range" id="jump" min="0" max="24" step="1" value="0" dir="rtl" aria-label="الانتقال السريع بين صفحات الكتاب">
     <label id="jumpLabel">الغلاف</label>
   </div>
-  <p id="hint">اسحب طرف الصفحة اليسرى بإصبعك أو بالماوس من الشمال إلى اليمين لتقليبها، أو انقر جانب الكتاب · أسهم لوحة المفاتيح للتنقل · قرّب إصبعين للتكبير · اضغط «استمع» لسماع الكتاب بالعربية مع تقليب تلقائي من الشمال لليمين</p>
+  <p id="hint">اسحب طرف الصفحة اليسرى بإصبعك أو بالماوس من الشمال إلى اليمين لتقليبها، أو انقر جانب الكتاب · أسهم لوحة المفاتيح للتنقل · قرّب إصبعين للتكبير · اضغط «استمع» لسماع الكتاب بالعربية مع تقليب تلقائي من الشمال لليمين · في ملء الشاشة: اضغط على الصفحة لإظهار شريط الأدوات أو إخفائه</p>
 </footer>
 
 <script>
@@ -753,16 +799,19 @@
     }
     if (pointers.size > 2 || gesture) return;
     if (zoom.scale > 1.03) {
-      gesture = { mode: "pan", startX: e.clientX, startY: e.clientY, x: zoom.x, y: zoom.y, moved: 0 };
+      gesture = { mode: "pan", startX: e.clientX, startY: e.clientY, startT: performance.now(), x: zoom.x, y: zoom.y, moved: 0 };
       return;
     }
     if (flip) return;
     var rect = book.getBoundingClientRect();
     var onRight = e.clientX > rect.left + rect.width / 2;
     var dir = onRight ? "prev" : "next";     /* grab the left page and flip it to the right */
-    if (!setupFlip(dir)) { gesture = { mode: "dead" }; return; }
+    if (!setupFlip(dir)) {
+      gesture = { mode: "dead", startX: e.clientX, startY: e.clientY, startT: performance.now() };
+      return;
+    }
     gesture = {
-      mode: "flip", dir: dir, startX: e.clientX, startY: e.clientY,
+      mode: "flip", dir: dir, startX: e.clientX, startY: e.clientY, startT: performance.now(),
       lastX: e.clientX, lastT: performance.now(), velocity: 0, moved: 0
     };
   });
@@ -810,6 +859,17 @@
     }
     if (pointers.size > 0) return;
     var g = gesture; gesture = null;
+    /* In fullscreen a short tap on the page (barely any movement, quickly
+       released) only toggles the hidden control bar — it never flips.
+       Dragging still flips, pinching still zooms, and a tap while zoomed
+       (pan mode) or at the first/last spread (dead mode) toggles too. */
+    if (fsMode && e.type === "pointerup" && g.startX !== undefined &&
+        Math.hypot(e.clientX - g.startX, e.clientY - g.startY) < 10 &&
+        performance.now() - g.startT < 400) {
+      if (g.mode === "flip" && flip) animateFlip(0, function () { endFlip(false); });
+      toggleBar();
+      return;
+    }
     if (g.mode !== "flip" || !flip) return;
     var p = flip.p;
     var flick = g.dir === "next" ? g.velocity > 0.45 : g.velocity < -0.45;
@@ -848,7 +908,9 @@
      entry and exit, the current spread and any narration are untouched,
      and repeat taps are ignored while the transition settles. */
   var fsLabel = document.getElementById("fsLabel");
+  var footerEl = document.querySelector("footer");
   var fsMode = false, fsBusy = false, nativeFsActive = false;
+  var barTimer = null, barHover = false;
   function inFrame() {
     try { return window.self !== window.top; } catch (e) { return true; }
   }
@@ -857,11 +919,74 @@
     pointers.clear(); gesture = null;
     applyZoom(false);
   }
+  /* ----- hidden bottom control bar (fullscreen only) -----
+     Entering fullscreen shows the book alone; a short tap on the page
+     slides the bar up from the bottom, another tap hides it, and it
+     hides itself after a few idle seconds. Any interaction with the
+     bar's own controls restarts that idle countdown. */
+  function clearBarTimer() {
+    if (barTimer) { clearTimeout(barTimer); barTimer = null; }
+  }
+  function scheduleBarHide(delay) {
+    clearBarTimer();
+    if (!fsMode || barHover || !document.body.classList.contains("showBar")) return;
+    barTimer = setTimeout(function () {
+      barTimer = null;
+      /* never yank the bar away while a dropdown is open */
+      var ae = document.activeElement;
+      if (ae && ae.tagName === "SELECT" && footerEl.contains(ae)) {
+        scheduleBarHide(1500);
+        return;
+      }
+      setBarVisible(false);
+    }, typeof delay === "number" ? delay : 3500);
+  }
+  function setBarVisible(show) {
+    document.body.classList.toggle("showBar", !!show);
+    footerEl.setAttribute("aria-hidden", fsMode && !show ? "true" : "false");
+    if (show) {
+      scheduleBarHide();
+    } else {
+      clearBarTimer();
+      var ae = document.activeElement;
+      if (ae && footerEl.contains(ae) && ae.blur) ae.blur();
+    }
+  }
+  function toggleBar() {
+    if (!fsMode) return;
+    setBarVisible(!document.body.classList.contains("showBar"));
+  }
+  ["pointerdown", "click", "input", "change", "focusin", "wheel", "touchstart"].forEach(function (type) {
+    footerEl.addEventListener(type, function () { scheduleBarHide(4000); }, { passive: true });
+  });
+  footerEl.addEventListener("pointerenter", function (e) {
+    if (e.pointerType === "touch") return;
+    barHover = true; clearBarTimer();
+  });
+  footerEl.addEventListener("pointerleave", function (e) {
+    if (e.pointerType === "touch") return;
+    barHover = false; scheduleBarHide();
+  });
+  /* a short tap on the empty stage around the book toggles the bar too */
+  var stageTap = null;
+  stage.addEventListener("pointerdown", function (e) {
+    stageTap = book.contains(e.target) ? null
+      : { x: e.clientX, y: e.clientY, t: performance.now() };
+  });
+  stage.addEventListener("pointerup", function (e) {
+    if (!stageTap || book.contains(e.target)) { stageTap = null; return; }
+    var tap = stageTap; stageTap = null;
+    if (fsMode && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 10 &&
+        performance.now() - tap.t < 400) toggleBar();
+  });
   function setFsUI(on) {
     document.body.classList.toggle("fs", on);
     fsLabel.textContent = on ? "خروج" : "ملء الشاشة";
     btnFs.setAttribute("aria-label", on ? "الخروج من ملء الشاشة" : "ملء الشاشة");
     btnFs.setAttribute("aria-pressed", on ? "true" : "false");
+    /* the book alone on entry; the normal layout (bar = footer) on exit */
+    setBarVisible(false);
+    fitChrome();   /* resize the book in the same frame as the mode switch */
   }
   function fsSettle() {
     fsBusy = true;
@@ -922,7 +1047,7 @@
   jump.addEventListener("change", function () { goToSpread(Number(jump.value)); });
 
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && fsMode && !document.fullscreenElement) { exitFs(); }
+    if (e.key === "Escape" && (fsMode || document.fullscreenElement)) { exitFs(); }
     else if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") { e.preventDefault(); flipTo("next"); }
     else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); flipTo("prev"); }
     else if (e.key === "Home") goToSpread(0);
@@ -1207,8 +1332,10 @@
   }
   function fitChrome() {
     var header = document.querySelector("header"), footer = document.querySelector("footer");
-    var margin = document.body.classList.contains("fs") ? 14 : 30;
-    var chrome = (header ? header.offsetHeight : 0) + (footer ? footer.offsetHeight : 0) + margin;
+    /* fullscreen: header is gone and the footer is a hidden overlay bar,
+       so the book gets the whole height minus a hairline margin */
+    var chrome = document.body.classList.contains("fs") ? 10
+      : (header ? header.offsetHeight : 0) + (footer ? footer.offsetHeight : 0) + 30;
     if (Math.abs(chrome - lastChrome) < 1) return;
     lastChrome = chrome;
     stage.style.setProperty("--chrome", chrome + "px");
